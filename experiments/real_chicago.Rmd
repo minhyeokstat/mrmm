@@ -1,0 +1,175 @@
+---
+title: "Chicago 2019 homicide data"
+author:  Hanxi Sun, Minhyeok Kim, Boqian Zhang, Vinayak Rao
+date: "`r format(Sys.time(), '%B %d, %Y')`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+  editor_options: 
+  chunk_output_type: console
+---
+
+## Load libraries
+
+```{r, eval = TRUE, include=TRUE, message=FALSE, warning=FALSE}
+source("helper/real_chicago_helper.R")
+options(knitr.table.format = 'markdown')
+```
+
+## Implement MCMC
+
+```{r, eval = TRUE, echo=TRUE, results='hide', message=FALSE, warning=FALSE, fig.show='hide'}
+
+kernel = "hardcore"
+n_iter = 10000
+burn_in = n_iter %/% 2
+lag = max((n_iter - burn_in) %/% 500, 1)
+suffix = if (n_iter == 1000) "_iter1k" else NULL
+
+set.seed(1)
+eta_kde    = eta.kde(X)$eta
+res_kmeans = eta.kmeans(X)
+eta_kmeans = res_kmeans$eta
+
+for (eta in c(0.0, 0.1, 0.2)) {
+  get_results(kernel="hardcore", eta=eta, n_iter=n_iter, seed=123)
+}
+get_results(kernel="hardcore", eta=eta_kde, n_iter=n_iter, EB_kde=TRUE, seed=123)
+get_results(kernel="hardcore", eta=eta_kmeans, n_iter=n_iter, EB_kmeans=TRUE, seed=123)
+```
+
+## Selecting the thinning radius
+
+```{r, eval=TRUE, echo=TRUE, fig.align='center', fig.width=5.8, fig.height=3.2, dpi=70}
+
+dists <- proxy::dist(X, X, method = "euclidean")
+pair_dist <- dists[upper.tri(dists)]
+
+par(mfrow=c(1,2), mar=c(5,4,2,1))
+
+plot(density(pair_dist), main="", xlab=expression(d), ylab="",
+     cex.lab=1.3, cex.axis=1.0)
+abline(v=eta_kde, col='red', lty=2)
+
+nclusts <- 2:10
+min_dists <- res_kmeans$min_dists
+wcss <- res_kmeans$wcss
+
+plot(nclusts, min_dists, ylab="", xlab=expression(k), cex.lab=1.3,
+     cex.axis=1.0, pch=16, type="n")
+points(nclusts, min_dists, pch=22, col="dodgerblue3", bg="dodgerblue3")
+segments(nclusts[-length(nclusts)], min_dists[-length(min_dists)], nclusts[-1], min_dists[-1], col="dodgerblue3")
+abline(h=eta_kmeans,lty=2)
+```
+
+## Posterior density plot
+
+```{r, eval=TRUE, echo=TRUE, fig.align='center', fig.width=10.0, fig.height=2.7, dpi=70, message=FALSE, warning=FALSE}
+
+plots_post = list()
+titles = c("R=0.0\n (no repulsion)", "R=0.1", "R=0.2", 
+           sprintf("R=%.3f\n (KDE)", round(eta_kde, 3)), 
+           sprintf("R=%.3f\n (K-means)", round(eta_kmeans, 3)))
+
+plots_post[[1]] <- plot_post_distr(X=X, chicago_map=chicago_map, Xalpha=0.8)
+
+post_density = readRDS(file.path(get_wd(kernel="hardcore", eta=0.0), "post_density.rds"))
+load(file.path(get_wd(kernel="hardcore", eta=0.0), "Zh.rdata"))
+grid = post_density$grid; dens = post_density$dens; density <- apply(dens, c(1,2), mean)
+plots_post[[2]] <- plot_post_distr(grid=grid, density=density, X=X, Z=Zh,
+                              chicago_map=chicago_map, levels=40, title=titles[1])
+
+post_density = readRDS(file.path(get_wd(kernel="hardcore", eta=0.1), "post_density.rds"))
+load(file.path(get_wd(kernel="hardcore", eta=0.1), "Zh.rdata"))
+grid = post_density$grid; dens = post_density$dens; density <- apply(dens, c(1,2), mean)
+plots_post[[3]] <- plot_post_distr(grid=grid, density=density, X=X, Z=Zh,
+                              chicago_map=chicago_map, levels=40, title=titles[2])
+
+post_density = readRDS(file.path(get_wd(kernel="hardcore", eta=0.2), "post_density.rds"))
+load(file.path(get_wd(kernel="hardcore", eta=0.2), "Zh.rdata"))
+grid = post_density$grid; dens = post_density$dens; density <- apply(dens, c(1,2), mean)
+plots_post[[4]] <- plot_post_distr(grid=grid, density=density, X=X, Z=Zh,
+                                   chicago_map=chicago_map, levels=40, title=titles[3])
+
+post_density = readRDS(file.path(RUNS, "hardcore", "eta_EB_kde/post_density.rds"))
+load(file.path(RUNS, "hardcore", "eta_EB_kde/Zh.rdata"))
+grid = post_density$grid; dens = post_density$dens; density <- apply(dens, c(1,2), mean)
+plots_post[[5]] = plot_post_distr(grid=grid, density=density, X=X, Z=Zh,
+                             chicago_map=chicago_map, levels=40, title=titles[4])
+
+post_density = readRDS(file.path(RUNS, "hardcore", "eta_EB_kmeans/post_density.rds"))
+load(file.path(RUNS, "hardcore", "eta_EB_kmeans/Zh.rdata"))
+grid = post_density$grid; dens = post_density$dens; density <- apply(dens, c(1,2), mean)
+plots_post[[6]] = plot_post_distr(grid=grid, density=density, X=X, Z=Zh,
+                             chicago_map=chicago_map, levels=40, title=titles[5])
+
+plot_post <- wrap_plots(plots_post, ncol=6, nrow=1)
+
+print(plot_post)
+```
+
+## Posterior summary
+
+```{r, eval=TRUE, echo=TRUE}
+decimals = c(NA_real_, NA_real_, 2, 3, 2, 2)
+table <- NULL
+for (eta in (c(0.0, 0.1, 0.2))) { 
+  table = rbind(table, collect1(kernel, eta=eta, var_eta=0.0)) 
+}
+table = rbind(table, collect1(kernel, EB_kde=TRUE))
+table = rbind(table, collect1(kernel, EB_kmeans=TRUE))
+for (j in 3:ncol(table)) { table[,j] = round(table[,j], decimals[j]) }
+rownames(table) = c("$R=0.0$ (no repulsion)", "$R=0.1$", "$R=0.2$",
+                    sprintf("$R=%.3f$ (KDE)", round(eta_kde, 3)), 
+                    sprintf("$R=%.3f$ (K-means)", round(eta_kmeans, 3)))
+
+colnames(table) <- c("$E(\\lvert G\\rvert\\mid X)$",
+  "$\\mathrm{Var}(\\lvert G\\rvert\\mid X)$", 
+  "ESS/s", "ESS/iter", "LPTST", "LPML")
+
+kable(table, align = rep("c", 6),
+      escape = FALSE, digits = 3) |> kable_styling(full_width = FALSE) |> 
+  column_spec(1:7, extra_css = "padding: 8px 12px;")
+```
+
+```{r, eval=TRUE, echo=TRUE}
+decimals = c(NA_real_, NA_real_, 2, 3, 0)
+table <- NULL
+for (eta in (c(0.0, 0.1, 0.2))) { 
+  table = rbind(table, collect2(kernel, eta=eta, var_eta=0.0)) 
+}
+table = rbind(table, collect2(kernel, EB_kde=TRUE))
+table = rbind(table, collect2(kernel, EB_kmeans=TRUE))
+for (j in 3:ncol(table)) { table[,j] = round(table[,j], decimals[j]) }
+rownames(table) = c("$R=0.0$ (no repulsion)", "$R=0.1$", "$R=0.2$",
+                    sprintf("$R=%.3f$ (KDE)", round(eta_kde, 3)), 
+                    sprintf("$R=%.3f$ (K-means)", round(eta_kmeans, 3)))
+
+colnames(table) <- c("$E(C\\mid X)$", "$\\mathrm{Var}(C\\mid X)$", 
+  "ESS/s", "ESS/iter", "$\\widehat{C}_{B}$")
+
+kable(table, align = rep("c", 5),
+      escape = FALSE, digits = 3) |> kable_styling(full_width = FALSE)|> 
+  column_spec(1:6, extra_css = "padding: 8px 12px;")
+```
+
+## MCMC mixing diagnostics
+
+```{r, eval=TRUE, echo=TRUE, fig.align='center', fig.width=10, fig.height=2.4, dpi=60, message=FALSE, warning=FALSE}
+Gs      <- readRDS(file.path(RUNS, "hardcore", "eta_EB_kmeans/Gs.rds"))
+lliks   <- readRDS(file.path(RUNS, "hardcore", "eta_EB_kmeans/lliks.rds"))
+
+N_Gs    <- sapply(Gs[(burn_in+1):n_iter], function(G) nrow(G))
+lliks   <- unlist(lliks)[(burn_in+1):n_iter]
+
+plot_ass <- plot_mcmc_diagnostics(N_Gs, lliks)
+
+print(plot_ass)
+```
+
+
+
+
+
+
