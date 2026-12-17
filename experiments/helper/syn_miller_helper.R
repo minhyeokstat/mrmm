@@ -14,7 +14,7 @@ library(dplyr)
 library(reshape2)
 library(RColorBrewer)
 
-RUNS = "output/Gaussian_miller"
+RUNS = "Gaussian_miller"
 
 # data
 data = scan("../data/miller.txt")
@@ -80,6 +80,8 @@ model = Gaussian(dim=1, COV_DF=4, COV_SCALE=as.matrix(4))
     wd = get_wd(kernel=kernel, eta=eta, var_eta=var_eta, 
                 suffix=if(n_iter==1000) "_iter1k" else NULL)
   }
+  
+  dir.create(wd, recursive = TRUE, showWarnings = FALSE)
   
   saveRDS(Gs, file = file.path(wd, "Gs.rds"))
   saveRDS(Gts, file = file.path(wd, "Gts.rds"))

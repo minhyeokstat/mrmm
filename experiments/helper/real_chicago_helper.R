@@ -17,7 +17,7 @@ library(reshape2)
 library(RColorBrewer)
 library(sf)
 
-RUNS = "output/Gaussian_crime"
+RUNS = "Gaussian_crime"
 LIMITS = c(-88.0, -87.5, 41.6, 42.05)
 FIG_LIMITS = c(-87.95, -87.52, 41.64, 42.03)
 
@@ -98,6 +98,8 @@ model = Gaussian(dim=2, infer_cov=TRUE, LOC_MEAN=center,
     wd = get_wd(kernel=kernel, eta=eta, var_eta=var_eta, 
                 suffix=if(n_iter==1000) "_iter1k" else NULL)
   }
+  
+  dir.create(wd, recursive = TRUE, showWarnings = FALSE)
   
   saveRDS(Gs, file = file.path(wd, "Gs.rds"))
   saveRDS(Gts, file = file.path(wd, "Gts.rds"))

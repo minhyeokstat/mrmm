@@ -17,7 +17,7 @@ library(cowplot)
 library(magick)
 library(MASS)
 
-RUNS = "output/Gaussian_galaxy"
+RUNS = "Gaussian_galaxy"
 
 # data
 
@@ -83,6 +83,8 @@ model = Gaussian(dim=1, LOC_MEAN=0, LOC_COV=as.matrix(100),
     wd = get_wd(kernel=kernel, eta=eta, var_eta=var_eta, 
                 suffix=if(n_iter==1000) "_iter1k" else NULL)
   }
+  
+  dir.create(wd, recursive = TRUE, showWarnings = FALSE)
   
   saveRDS(Gs, file = file.path(wd, "Gs.rds"))
   saveRDS(Gts, file = file.path(wd, "Gts.rds"))
