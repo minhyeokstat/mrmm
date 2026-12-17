@@ -129,9 +129,9 @@ plot_asjd_rate <- plot_errorbar_gg(summary_asjd_rate, title = "ASJD/s",
 
 plot_ess <- (plot_ess_iter + plot_ess_rate) + plot_layout(nrow = 1, ncol = 2)
 
-print(plot_ess)
-
 plot_asjd <- (plot_asjd + plot_asjd_rate) + plot_layout(nrow = 1, ncol = 2)
+
+print(plot_ess)
 
 print(plot_asjd)
 
